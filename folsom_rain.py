@@ -1,26 +1,18 @@
-"""Folsom rainfall from UCSB Climate Hazards Center CHIRPS v3 monthly COGs.
-Reads only the Folsom pixel via HTTP range requests - no big downloads."""
-import json, time
-import rasterio
+"""Folsom monthly rainfall from UCSB Climate Hazards Center CHIRPS v3 COGs.
+Reads only the Folsom pixel via HTTP range requests - no big downloads.
+Writes data/rain.js."""
+from concurrent.futures import ThreadPoolExecutor
+from common import YEARS, chirps_pixel, save
 
-LAT, LON = 38.68, -121.16  # Folsom, CA
-BASE = "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/cogs"
+def fetch(ym):
+    year, month = ym
+    mm = chirps_pixel(f"monthly/global/cogs/chirps-v3.0.{year}.{month:02d}.cog")
+    return {"year": year, "month": month, "mm": mm}
 
-def pixel(year, month):
-    url = f"/vsicurl/{BASE}/chirps-v3.0.{year}.{month:02d}.cog"
-    with rasterio.open(url) as src:
-        row, col = src.index(LON, LAT)
-        val = float(src.read(1, window=((row, row+1), (col, col+1)))[0, 0])
-    return max(val, 0.0)
+months = [(y, m) for y in YEARS for m in range(1, 13)]
+with ThreadPoolExecutor(3) as pool:  # a few at a time, each with a pause
+    data = list(pool.map(fetch, months))
 
-data = []
-for year in range(2016, 2026):
-    for month in range(1, 13):
-        mm = pixel(year, month)
-        data.append({"year": year, "month": month, "mm": round(mm, 1)})
-        print(year, month, round(mm, 1), flush=True)
-        time.sleep(0.6)  # be polite: ~1 request/sec
-
-json.dump(data, open("folsom_monthly_rain.json", "w"), indent=1)
-annual = {y: round(sum(d["mm"] for d in data if d["year"] == y), 1) for y in range(2016, 2026)}
+save("rain", data)
+annual = {y: round(sum(d["mm"] for d in data if d["year"] == y), 1) for y in YEARS}
 print("annual totals mm:", annual)
