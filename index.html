@@ -17,6 +17,39 @@ Data pulled pixel-by-pixel from CHC's cloud-optimized files with
 <b>Driest year:</b> 2020 (243.9 mm).<br>
 <b>Wettest single month:</b> 2017-02 (276.1 mm).<br>
 <b>10-year average:</b> 596 mm/year.</div>
+
+<h2>🌦️ Today in Folsom</h2>
+<div class="card" id="forecast">Loading live forecast from the National Weather Service…</div>
+<script>
+fetch("https://api.weather.gov/gridpoints/STO/53,70/forecast")
+  .then(r => r.json())
+  .then(d => {
+    const p = d.properties.periods;
+    const t = p[0], n = p[1];
+    document.getElementById("forecast").innerHTML =
+      "<b>" + t.name + ":</b> " + t.shortForecast + ", " + t.temperature + "°" + t.temperatureUnit +
+      ", chance of rain " + (t.probabilityOfPrecipitation.value ?? 0) + "%<br>" +
+      "<b>" + n.name + ":</b> " + n.shortForecast + ", " + n.temperature + "°" + n.temperatureUnit +
+      ", chance of rain " + (n.probabilityOfPrecipitation.value ?? 0) + "%" +
+      "<br><small>Live from api.weather.gov (NWS Sacramento). Historical data below: CHIRPS satellite rainfall.</small>";
+  })
+  .catch(() => document.getElementById("forecast").textContent = "Forecast unavailable right now.");
+</script>
+<h2>Rain on December 27 — past 10 years (mm)</h2>
+<p>Daily CHIRPS rainfall in Folsom on this calendar day. Dry five years in a row
+(2016–2020), then wet four years in a row — including 56.7 mm on Dec 27, 2022,
+during that winter's atmospheric rivers.</p>
+<div class="bar-row"><span class="bar-label">2016</span><div class="bar" style="width:0.0%"></div><span class="val">0.0 mm</span></div>
+<div class="bar-row"><span class="bar-label">2017</span><div class="bar" style="width:0.0%"></div><span class="val">0.0 mm</span></div>
+<div class="bar-row"><span class="bar-label">2018</span><div class="bar" style="width:0.0%"></div><span class="val">0.0 mm</span></div>
+<div class="bar-row"><span class="bar-label">2019</span><div class="bar" style="width:0.0%"></div><span class="val">0.0 mm</span></div>
+<div class="bar-row"><span class="bar-label">2020</span><div class="bar" style="width:0.0%"></div><span class="val">0.0 mm</span></div>
+<div class="bar-row"><span class="bar-label">2021</span><div class="bar" style="width:24.2%"></div><span class="val">22.9 mm</span></div>
+<div class="bar-row"><span class="bar-label">2022</span><div class="bar" style="width:60.0%"></div><span class="val">56.7 mm</span></div>
+<div class="bar-row"><span class="bar-label">2023</span><div class="bar" style="width:10.8%"></div><span class="val">10.2 mm</span></div>
+<div class="bar-row"><span class="bar-label">2024</span><div class="bar" style="width:20.3%"></div><span class="val">19.2 mm</span></div>
+<div class="bar-row"><span class="bar-label">2025</span><div class="bar" style="width:1.2%"></div><span class="val">1.1 mm</span></div>
+
 <h2>Annual totals (mm)</h2>
 <div class="bar-row"><span class="bar-label">2016</span><div class="bar" style="width:45.0%"></div><span class="val">668.2 mm</span></div>
 <div class="bar-row"><span class="bar-label">2017</span><div class="bar" style="width:60.0%"></div><span class="val">891.1 mm</span></div>
