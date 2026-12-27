@@ -16,17 +16,18 @@ def chirps_pixel(path):
     with rasterio.open(f"/vsicurl/{CHIRPS}/{path}") as src:
         row, col = src.index(LON, LAT)
         val = float(src.read(1, window=((row, row+1), (col, col+1)))[0, 0])
-    time.sleep(0.6)  # be polite to the server
+    time.sleep(1)  # be polite: the server blocks computers that ask too fast
     if val < 0:  # CHIRPS marks missing data as -9999
         raise ValueError(f"no data at Folsom in {path}")
     return round(val, 1)
 
-def save(name, value):
+def save(name, value, compact=False):
     """Write data/<name>.js, which index.html loads with a <script> tag.
     (A .js file, unlike .json, also loads when index.html is opened by double-click.)"""
     DATA_DIR.mkdir(exist_ok=True)
     out = DATA_DIR / f"{name}.js"
-    text = json.dumps(value, indent=1)
-    out.write_text(f"window.FOLSOM = window.FOLSOM || {{}};\nFOLSOM.{name} = {text};\n",
+    text = json.dumps(value, separators=(",", ":")) if compact else json.dumps(value, indent=1)
+    tmp = out.with_suffix(".tmp")  # write then swap, so a crash can't leave half a file
+    tmp.write_text(f"window.FOLSOM = window.FOLSOM || {{}};\nFOLSOM.{name} = {text};\n",
                    encoding="utf-8", newline="\n")
-    print("wrote", out)
+    tmp.replace(out)

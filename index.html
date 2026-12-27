@@ -10,12 +10,14 @@ h1{color:#0b4f7c} .card{background:#eef6fc;border-radius:12px;padding:1em 1.2em;
 .track{position:relative;flex:1;height:1.4em;border-bottom:1px solid #dde7ee}
 .dot{position:absolute;top:.35em;width:.8em;height:.8em;margin-left:-.4em;border-radius:50%;background:#2b7bbb}
 .dot.hot{background:#d98e3b}
+.range{position:absolute;top:.4em;height:.7em;border-radius:.35em;background:#2b7bbb}
 .tick{position:absolute;transform:translateX(-50%);font-size:.8em;color:#567}
-.temp-val{width:9.5em}</style>
-<!-- Data files written by folsom_rain.py, folsom_daily.py and folsom_temp.py -->
+.temp-val{width:9.5em}
+.range-val{width:7em}</style>
+<!-- Data files written by folsom_rain.py and folsom_temp.py -->
 <script src="data/rain.js"></script>
-<script src="data/daily.js"></script>
-<script src="data/temp.js"></script></head>
+<script src="data/temp.js"></script>
+<script src="data/daily.js"></script></head>
 <body>
 <h1>🌧️ Folsom Rainfall, <span class="years"></span></h1>
 <p>Monthly rainfall for Folsom, California (38.68°N, 121.16°W) from
@@ -38,13 +40,18 @@ fetch("https://api.weather.gov/gridpoints/STO/53,70/forecast")
       ", chance of rain " + (t.probabilityOfPrecipitation.value ?? 0) + "%<br>" +
       "<b>" + n.name + ":</b> " + n.shortForecast + ", " + n.temperature + "°" + n.temperatureUnit +
       ", chance of rain " + (n.probabilityOfPrecipitation.value ?? 0) + "%" +
-      "<br><small>Live from api.weather.gov (NWS Sacramento). Historical rainfall on this page: CHIRPS.</small>";
+      "<br><small>Live from api.weather.gov (NWS Sacramento). Forecast only; history is below.</small>";
   })
   .catch(() => document.getElementById("forecast").textContent = "Forecast unavailable right now.");
 </script>
-<h2>Rain on <span id="day-name"></span>, year by year (mm)</h2>
-<p>Daily CHIRPS rainfall in Folsom on this calendar day. <span id="day-text"></span></p>
-<div id="day-chart"></div>
+<h2>📅 This day in history: <span class="day-name"></span></h2>
+<p><b>Rain (mm)</b> — ERA5 reanalysis via Open-Meteo.
+<span id="day-rain-text"></span></p>
+<div id="day-rain-chart">Daily rainfall did not load.</div>
+<p><b>Low to high temperature</b> — ERA5 reanalysis via Open-Meteo. <span id="day-temp-text"></span></p>
+<div id="day-temp-chart">Daily temperatures did not load.</div>
+<p><small>ERA5 is a weather-model estimate, and its rain totals for Folsom run about
+40% higher than CHIRPS, so don't compare these amounts with the yearly and monthly charts.</small></p>
 
 <h2>🌡️ Hottest day in Folsom each year</h2>
 <p>Daily maximum temperature (ERA5 reanalysis via Open-Meteo; UCSB CHC's own
@@ -57,7 +64,8 @@ CHIRTS temperature product ends in 2016). Orange = 110°F or hotter.
 <h2>Average month (<span class="years"></span>, mm)</h2>
 <div id="month-chart"></div>
 <p><small>Orange = drought year (&lt;450 mm). Built as a proof of concept;
-data: CHIRPS v3 monthly and daily, UCSB Climate Hazards Center.</small></p>
+data: CHIRPS v3 monthly rainfall, UCSB Climate Hazards Center;
+daily rain and temperature, ERA5 via Open-Meteo.</small></p>
 <script>
 const MONTHS = ["January","February","March","April","May","June","July",
   "August","September","October","November","December"];
@@ -67,7 +75,7 @@ const DRY_YEAR_MM = 450, HOT_F = 110;
 const el = id => document.getElementById(id);
 const sum = a => a.reduce((x, y) => x + y, 0);
 const maxBy = (a, f) => a.reduce((x, y) => f(y) > f(x) ? y : x);
-const {rain, daily, temp} = window.FOLSOM || {};
+const {rain, temp, daily} = window.FOLSOM || {};
 
 // rows: [{label, mm, dry}]. The longest bar takes 60% of the width.
 function bars(id, rows) {
@@ -98,12 +106,43 @@ if (rain) {
   })));
 }
 
+// Today's month and day in Folsom, wherever the visitor is.
+const [thisMonth, thisDay] = new Intl.DateTimeFormat("en-US",
+  {timeZone: "America/Los_Angeles", month: "numeric", day: "numeric"})
+  .format(new Date()).split("/").map(Number);
+document.querySelectorAll(".day-name").forEach(e => e.textContent = `${MONTHS[thisMonth - 1]} ${thisDay}`);
+
+// Today's value from each year of {year: [[Jan 1, ...], [Feb 1, ...], ...]}.
+// Years without this day are skipped, so Feb 29 shows leap years only.
+const onThisDay = data => Object.keys(data)
+  .map(y => ({year: +y, value: data[y][thisMonth - 1]?.[thisDay - 1]}))
+  .filter(d => d.value != null);
+
 if (daily) {
-  const wet = maxBy(daily.years, d => d.mm), rainy = daily.years.filter(d => d.mm > 0).length;
-  el("day-name").textContent = `${MONTHS[daily.month - 1]} ${daily.day}`;
-  el("day-text").textContent = `It rained in ${rainy} of these ${daily.years.length} years` +
-    (rainy ? `; the wettest was ${wet.year}, with ${wet.mm.toFixed(1)} mm.` : ".");
-  bars("day-chart", daily.years.map(d => ({label: d.year, mm: d.mm})));
+  const days = onThisDay(daily).map(d => ({label: d.year, mm: d.value[2]})).filter(d => d.mm != null);
+  const wet = maxBy(days, d => d.mm), rainy = days.filter(d => d.mm >= 1).length;
+  el("day-rain-text").textContent = rainy
+    ? `At least 1 mm fell in ${rainy} of these ${days.length} years; the wettest was ${wet.label}, with ${wet.mm.toFixed(1)} mm.`
+    : `Less than 1 mm fell in each of these ${days.length} years.`;
+  bars("day-rain-chart", days);
+}
+
+if (daily) {
+  const days = onThisDay(daily).map(d => ({year: d.year, hi: d.value[0], lo: d.value[1]}))
+    .filter(d => d.hi != null && d.lo != null);
+  const warm = maxBy(days, d => d.hi), cold = maxBy(days, d => -d.lo);
+  const lo = Math.floor(cold.lo / 10) * 10 - 5, hi = Math.ceil(warm.hi / 10) * 10 + 5;
+  const pct = v => (v / (hi - lo) * 100).toFixed(1) + "%";
+  let ticks = "";
+  for (let t = lo + 5; t < hi; t += 20) ticks += `<span class="tick" style="left:${pct(t - lo)}">${t}°</span>`;
+  el("day-temp-text").textContent = `Warmest high: ${Math.round(warm.hi)}°F in ${warm.year}. ` +
+    `Coldest low: ${Math.round(cold.lo)}°F in ${cold.year}.`;
+  el("day-temp-chart").innerHTML = days.map(d =>
+    `<div class="bar-row"><span class="bar-label">${d.year}</span><div class="track">` +
+    `<span class="range" style="left:${pct(d.lo - lo)};width:${pct(d.hi - d.lo)}"></span></div>` +
+    `<span class="val range-val">${Math.round(d.lo)}° to ${Math.round(d.hi)}°F</span></div>`).join("") +
+    `<div class="bar-row"><span class="bar-label"></span><div class="track" style="border:0">${ticks}</div>` +
+    `<span class="range-val"></span></div>`;
 }
 
 if (temp) {
